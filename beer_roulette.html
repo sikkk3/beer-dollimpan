@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🍺 맥주 돌림판</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Noto Sans KR', sans-serif;
+    background: linear-gradient(135deg, #0a0a2e 0%, #1a1a4e 40%, #2d1b4e 100%);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    color: white;
+  }
+
+  .bg-bubbles {
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+  }
+
+  .bubble {
+    position: absolute;
+    bottom: -80px;
+    background: radians;
+    background: rgba(255, 193, 7, 0.08);
+    border-radius: 50%;
+    animation: rise linear infinite;
+  }
+
+  @keyframes rise {
+    0% { transform: translateY(0) scale(1); opacity: 0.5; }
+    100% { transform: translateY(-110vh) scale(0.3); opacity: 0; }
+  }
+
+  .title {
+    font-size: 2.5rem;
+    font-weight: 900;
+    margin-bottom: 10px;
+    z-index: 10;
+    text-shadow: 0 0 30px rgba(255, 193, 7, 0.5);
+    background: linear-gradient(90deg, #ffd700, #ffaa00, #ffd700);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: shimmer 3s ease-in-out infinite;
+  }
+
+  @keyframes shimmer {
+    0%, 100% { filter: brightness(1); }
+    50% { filter: brightness(1.3); }
+  }
+
+  .subtitle {
+    font-size: 1rem;
+    color: rgba(255,255,255,0.5);
+    margin-bottom: 25px;
+    z-index: 10;
+  }
+
+  .wheel-container {
+    position: relative;
+    z-index: 10;
+  }
+
+  .pointer {
+    position: absolute;
+    top: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 30;
+    font-size: 40px;
+    filter: drop-shadow(0 0 10px rgba(255,0,0,0.8));
+    animation: pointerPulse 1s ease-in-out infinite;
+  }
+
+  @keyframes pointerPulse {
+    0%, 100% { transform: translateX(-50%) scale(1); }
+    50% { transform: translateX(-50%) scale(1.15); }
+  }
+
+  canvas {
+    border-radius: 50%;
+    box-shadow:
+      0 0 40px rgba(255, 193, 7, 0.3),
+      0 0 80px rgba(255, 193, 7, 0.15),
+      inset 0 0 30px rgba(0,0,0,0.3);
+    transition: filter 0.3s;
+  }
+
+  canvas:hover { filter: brightness(1.05); }
+
+  .center-circle {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 80px; height: 80px;
+    background: radial-gradient(circle, #ffd700, #b8860b);
+    border-radius: 50%;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+    box-shadow: 0 0 20px rgba(255, 193, 7, 0.6);
+    cursor: pointer;
+  }
+
+  .btn-spin {
+    margin-top: 30px;
+    padding: 16px 60px;
+    font-size: 1.3rem;
+    font-weight: 700;
+    font-family: 'Noto Sans KR', sans-serif;
+    border: none;
+    border-radius: 50px;
+    cursor: pointer;
+    background: linear-gradient(135deg, #ffd700, #ff8c00);
+    color: #1a1a2e;
+    box-shadow: 0 6px 30px rgba(255, 193, 7, 0.4);
+    z-index: 10;
+    transition: all 0.3s;
+    letter-spacing: 2px;
+  }
+
+  .btn-spin:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 40px rgba(255, 193, 7, 0.6);
+  }
+
+  .btn-spin:active { transform: translateY(0); }
+
+  .btn-spin:disabled {
+    background: #555;
+    color: #999;
+    cursor: not-allowed;
+    box-shadow: none;
+    transform: none;
+  }
+
+  /* 결과 모달 */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0,0,0,0.7);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(5px);
+  }
+
+  .modal-overlay.active { display: flex; }
+
+  .modal {
+    background: linear-gradient(135deg, #1e1e3f, #2a2a5f);
+    border: 2px solid #ffd700;
+    border-radius: 24px;
+    padding: 50px;
+    text-align: center;
+    animation: modalPop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    box-shadow: 0 0 60px rgba(255, 193, 7, 0.3);
+    max-width: 90vw;
+  }
+
+  @keyframes modalPop {
+    0% { transform: scale(0.5); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  .modal .emoji { font-size: 5rem; margin-bottom: 15px; }
+  .modal .label { font-size: 1.1rem; color: rgba(255,255,255,0.6); margin-bottom: 8px; }
+  .modal .beer-name {
+    font-size: 2.5rem;
+    font-weight: 900;
+    background: linear-gradient(90deg, #ffd700, #ffaa00);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 30px;
+  }
+
+  .modal .btn-close {
+    padding: 12px 40px;
+    font-size: 1rem;
+    font-weight: 700;
+    font-family: 'Noto Sans KR', sans-serif;
+    border: 2px solid #ffd700;
+    background: transparent;
+    color: #ffd700;
+    border-radius: 50px;
+    cursor: pointer;
+    transition: all 0.3s;
+    margin: 0 8px;
+  }
+
+  .modal .btn-close:hover {
+    background: #ffd700;
+    color: #1a1a2e;
+  }
+
+  .modal .btn-again {
+    padding: 12px 40px;
+    font-size: 1rem;
+    font-weight: 700;
+    font-family: 'Noto Sans KR', sans-serif;
+    border: none;
+    background: linear-gradient(135deg, #ffd700, #ff8c00);
+    color: #1a1a2e;
+    border-radius: 50px;
+    cursor: pointer;
+    transition: all 0.3s;
+    margin: 0 8px;
+  }
+
+  .modal .btn-again:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 20px rgba(255,193,7,0.4);
+  }
+
+  /* 폭죽 */
+  .confetti-container {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 99;
+  }
+
+  .confetti {
+    position: absolute;
+    width: 10px; height: 10px;
+    opacity: 0;
+    animation: confettiFall 3s ease-in forwards;
+  }
+
+  @keyframes confettiFall {
+    0% { opacity: 1; transform: translateY(-20px) rotate(0deg); }
+    100% { opacity: 0; transform: translateY(100vh) rotate(720deg); }
+  }
+
+  @media (max-width: 500px) {
+    .title { font-size: 1.6rem; }
+    .modal .beer-name { font-size: 1.8rem; }
+    .modal { padding: 30px; }
+    .btn-spin { padding: 14px 45px; font-size: 1.1rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-bubbles" id="bubbles"></div>
+
+<div class="title">🍺 맥주 돌림판 🍺</div>
+<div class="subtitle">오늘의 맥주를 골라보세요!</div>
+
+<div class="wheel-container">
+  <div class="pointer">▼</div>
+  <canvas id="wheel" width="460" height="460"></canvas>
+  <div class="center-circle">🍺</div>
+</div>
+
+<button class="btn-spin" id="spinBtn" onclick="spin()">돌려돌려~!</button>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="emoji">🍻</div>
+    <div class="label">오늘의 맥주는...</div>
+    <div class="beer-name" id="resultName"></div>
+    <div>
+      <button class="btn-again" onclick="closeAndSpin()">다시 돌리기 🔄</button>
+      <button class="btn-close" onclick="closeModal()">닫기</button>
+    </div>
+  </div>
+</div>
+
+<div class="confetti-container" id="confetti"></div>
+
+<script>
+const beers = [
+  "카스","테라","켈리","클라우드","크러시","하이트","필라이트","필굿","맥스","곰표 밀맥주",
+  "제주 위트 에일","제주 펠롱 에일","강서 맥주","광화문","해운대","상상페일에일","구미호 맥주",
+  "성수동 페일에일","첫사랑 IPA","속초 IPA","대동강 페일에일","하이네켄","스텔라 아르투아",
+  "기네스","1664 블랑","에델바이스","파울라너","에딩거","필스너 우르켈","코젤 다크",
+  "버드와이저","칼스버그","산 미구엘","에스트렐라 담","페로니","볼파스 엔젤맨","아사히",
+  "삿포로","기린 이치방","에비스","칭따오","하얼빈","타이거","빈땅","창","싱하",
+  "밀러","블루문","데스페라도스","코로나"
+];
+
+const colors = [
+  "#FF6B6B","#FF8E53","#FFBD39","#F7DC6F","#82E0AA","#48C9B0","#5DADE2","#5B86E5",
+  "#8E44AD","#BB8FCE","#F1948A","#E74C3C","#D35400","#F39C12","#27AE60","#1ABC9C",
+  "#2980B9","#6C5CE7","#A569BD","#EB984E","#F7DC6F","#ABEBC6","#AED6F1","#D2B4DE",
+  "#FAD7A0","#A3E4D7","#85C1E9","#C39BD3","#F5B7B1","#EDBB99","#D4AC0D","#7DCEA0",
+  "#76D7C4","#7FB3D8","#AF7AC5","#F0B27A","#E59866","#52BE80","#45B39D","#5499C7",
+  "#CD6155","#DC7633","#F4D03F","#58D68D","#45B39D","#5DADE2","#AF7AC5","#EC7063",
+  "#F5B041","#48C9B0"
+];
+
+const canvas = document.getElementById('wheel');
+const ctx = canvas.getContext('2d');
+const numBeers = beers.length;
+const arc = (2 * Math.PI) / numBeers;
+let currentAngle = 0;
+let spinning = false;
+
+function drawWheel() {
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+  const radius = cx - 5;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  for (let i = 0; i < numBeers; i++) {
+    const startAngle = currentAngle + i * arc;
+    const endAngle = startAngle + arc;
+
+    // segment
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, radius, startAngle, endAngle);
+    ctx.closePath();
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // text
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(startAngle + arc / 2);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#fff';
+    ctx.shadowColor = 'rgba(0,0,0,0.7)';
+    ctx.shadowBlur = 3;
+
+    const name = beers[i];
+    let fontSize = name.length > 7 ? 8.5 : (name.length > 5 ? 9.5 : 10.5);
+    ctx.font = `bold ${fontSize}px 'Noto Sans KR', sans-serif`;
+    ctx.fillText(name, radius - 14, 3);
+    ctx.restore();
+  }
+
+  // outer ring
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
+  ctx.strokeStyle = '#ffd700';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  // tick marks
+  for (let i = 0; i < numBeers; i++) {
+    const angle = currentAngle + i * arc;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.moveTo(radius - 8, 0);
+    ctx.lineTo(radius + 2, 0);
+    ctx.strokeStyle = '#ffd700';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function getSelectedBeer() {
+  // pointer is at top (- PI/2)
+  const pointerAngle = -Math.PI / 2;
+  let normalizedAngle = (pointerAngle - currentAngle) % (2 * Math.PI);
+  if (normalizedAngle < 0) normalizedAngle += 2 * Math.PI;
+  const index = Math.floor(normalizedAngle / arc);
+  return beers[index % numBeers];
+}
+
+function spin() {
+  if (spinning) return;
+  spinning = true;
+  document.getElementById('spinBtn').disabled = true;
+
+  // random 5~10 full rotations + random offset
+  const extraSpins = (5 + Math.random() * 5) * 2 * Math.PI;
+  const randomOffset = Math.random() * 2 * Math.PI;
+  const totalRotation = extraSpins + randomOffset;
+  const duration = 5000 + Math.random() * 2000;
+  const startAngle = currentAngle;
+  const startTime = performance.now();
+
+  function easeOutCubic(t) {
+    return 1 - Math.pow(1 - t, 3);
+  }
+
+  // tick sound simulation via pointer shake
+  let lastSegment = -1;
+
+  function animate(now) {
+    const elapsed = now - startTime;
+    const t = Math.min(elapsed / duration, 1);
+    const eased = easeOutCubic(t);
+    currentAngle = startAngle + totalRotation * eased;
+    drawWheel();
+
+    if (t < 1) {
+      requestAnimationFrame(animate);
+    } else {
+      spinning = false;
+      document.getElementById('spinBtn').disabled = false;
+      const selected = getSelectedBeer();
+      showResult(selected);
+    }
+  }
+
+  requestAnimationFrame(animate);
+}
+
+function showResult(name) {
+  document.getElementById('resultName').textContent = name;
+  document.getElementById('modal').classList.add('active');
+  launchConfetti();
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('active');
+}
+
+function closeAndSpin() {
+  closeModal();
+  setTimeout(() => spin(), 300);
+}
+
+function launchConfetti() {
+  const container = document.getElementById('confetti');
+  container.innerHTML = '';
+  const confettiColors = ['#ffd700','#ff6b6b','#5dade2','#82e0aa','#bb8fce','#ff8c00','#fff'];
+  for (let i = 0; i < 60; i++) {
+    const el = document.createElement('div');
+    el.className = 'confetti';
+    el.style.left = Math.random() * 100 + '%';
+    el.style.background = confettiColors[Math.floor(Math.random() * confettiColors.length)];
+    el.style.animationDelay = Math.random() * 1 + 's';
+    el.style.width = (5 + Math.random() * 10) + 'px';
+    el.style.height = (5 + Math.random() * 10) + 'px';
+    el.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+    container.appendChild(el);
+  }
+  setTimeout(() => container.innerHTML = '', 4000);
+}
+
+// background bubbles
+function createBubbles() {
+  const container = document.getElementById('bubbles');
+  for (let i = 0; i < 20; i++) {
+    const b = document.createElement('div');
+    b.className = 'bubble';
+    const size = 20 + Math.random() * 60;
+    b.style.width = size + 'px';
+    b.style.height = size + 'px';
+    b.style.left = Math.random() * 100 + '%';
+    b.style.animationDuration = (6 + Math.random() * 10) + 's';
+    b.style.animationDelay = Math.random() * 10 + 's';
+    container.appendChild(b);
+  }
+}
+
+createBubbles();
+drawWheel();
+</script>
+</body>
+</html>
